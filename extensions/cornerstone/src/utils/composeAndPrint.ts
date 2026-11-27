@@ -302,8 +302,9 @@ export function imprimirCanvas(canvas: HTMLCanvasElement, info: InfoEstudio = {}
 
       /* Todo se mide con --m (1 mm de la hoja). Se calcula con el ancho de la hoja que elijas en
          el cuadro de impresión (vertical u horizontal), así que el encabezado y el pie conservan
-         su tamaño aunque cambies orientación, papel o escala. Van fijos arriba y abajo. */
-      :root { --m: calc(100vw / 215.9); }
+         su tamaño aunque cambies orientación, papel o escala. Van fijos arriba y abajo.
+         --extra = milímetros extra que crece el encabezado cuando agregas datos o líneas. */
+      :root { --m: calc(100vw / 215.9); --extra: 0; }
       @media (orientation: landscape) { :root { --m: calc(100vw / 279.4); } }
 
       /* ---------- EDITABLE (no se imprime el contorno) ---------- */
@@ -313,9 +314,18 @@ export function imprimirCanvas(canvas: HTMLCanvasElement, info: InfoEstudio = {}
       @media print { [contenteditable], [contenteditable]:hover, [contenteditable]:focus {
         outline: none !important; background: none !important; } }
 
+      /* ---------- BOTONES DE AGREGAR (solo en pantalla) ---------- */
+      .acciones { display: flex; gap: 4px; margin-top: 2px; }
+      .acciones button { font: 11px Arial, Helvetica, sans-serif; padding: 2px 8px; cursor: pointer;
+        border: 1px solid #2e2a6e; background: #fff; color: #2e2a6e; border-radius: 4px; }
+      .acciones button:hover { background: #2e2a6e; color: #fff; }
+      @media print { .acciones { display: none !important; } }
+
       /* ---------- ENCABEZADO ---------- */
-      .encabezado { position: fixed; top: 0; left: 0; right: 0; height: calc(38 * var(--m)); background: #f6f6f6;
-        display: flex; align-items: center; padding: 0 calc(8 * var(--m)); overflow: hidden; }
+      .encabezado { position: fixed; z-index: 2; top: 0; left: 0; right: 0;
+        height: calc((38 + var(--extra)) * var(--m)); background: #f6f6f6;
+        display: flex; align-items: center; padding: 0 calc(8 * var(--m)); }
+      .encabezado .decor { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
       .encabezado .logo { height: calc(30 * var(--m)); max-width: calc(60 * var(--m)); object-fit: contain; }
       .encabezado .barra-a { position: absolute; top: calc(3 * var(--m)); left: calc(78 * var(--m));
         right: calc(-8 * var(--m)); height: calc(3.6 * var(--m)); background: #2e2a6e;
@@ -332,11 +342,14 @@ export function imprimirCanvas(canvas: HTMLCanvasElement, info: InfoEstudio = {}
         margin: 0 0 calc(2 * var(--m)); font-weight: 500; }
       .encabezado .info p { margin: 0; font-size: calc(3.18 * var(--m)); line-height: 1.35; min-height: calc(3 * var(--m)); }
 
+      /* Botones de las líneas del encabezado (derecha), justo debajo del encabezado */
+      .encabezado .acciones-info { position: absolute; right: calc(8 * var(--m)); top: 100%; margin-top: 2px; }
+
       /* Datos del paciente, a un lado del logo */
       .encabezado .datos-enc { position: absolute; left: calc(70 * var(--m)); top: calc(14 * var(--m));
         width: calc(84 * var(--m)); color: #222; font-size: calc(2.9 * var(--m)); line-height: 1.25; }
       .encabezado .datos-enc .f { display: flex; gap: calc(1.5 * var(--m)); align-items: baseline; }
-      .encabezado .datos-enc b { color: #2e2a6e; white-space: nowrap; font-weight: 600; }
+      .encabezado .datos-enc b { color: #2e2a6e; white-space: nowrap; font-weight: 600; min-width: calc(3 * var(--m)); }
       .encabezado .datos-enc .v { flex: 1; min-width: 0; min-height: calc(3.4 * var(--m));
         overflow: hidden; white-space: nowrap; }
       @media (orientation: portrait) {
@@ -346,7 +359,7 @@ export function imprimirCanvas(canvas: HTMLCanvasElement, info: InfoEstudio = {}
       }
 
       /* ---------- CUERPO (fondo blanco) ---------- */
-      .cuerpo { position: fixed; left: 0; right: 0; top: calc(38 * var(--m)); bottom: calc(30 * var(--m)); background: #fff; padding: calc(6 * var(--m)) calc(8 * var(--m));
+      .cuerpo { position: fixed; left: 0; right: 0; top: calc((38 + var(--extra)) * var(--m)); bottom: calc(30 * var(--m)); background: #fff; padding: calc(6 * var(--m)) calc(8 * var(--m));
         display: flex; flex-direction: column; gap: calc(4 * var(--m)); }
       .estudio { position: relative; flex: 1; min-height: 0; }
       .estudio img { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; }
@@ -369,21 +382,31 @@ export function imprimirCanvas(canvas: HTMLCanvasElement, info: InfoEstudio = {}
       <div class="pagina">
 
         <div class="encabezado">
+          <div class="decor">
+            <div class="barra-a"></div>
+            <div class="hoja"></div>
+            <div class="barra-b"></div>
+          </div>
           ${logoAbs ? `<img id="logo" class="logo" src="${logoAbs}" />` : ''}
-          <div class="barra-a"></div>
-          <div class="hoja"></div>
-          <div class="barra-b"></div>
           <div class="info" id="info">
             <div class="titulo" contenteditable="true">${esc(enc.titulo)}</div>
             ${htmlLineasEnc(lineasEnc)}
           </div>
-          <div class="datos-enc">
+          <div class="acciones acciones-info">
+            <button type="button" id="mas-linea">+ Línea</button>
+            <button type="button" id="menos-linea">&minus; Línea</button>
+          </div>
+          <div class="datos-enc" id="datos-enc">
             <div class="f"><b>Paciente:</b><span class="v" contenteditable="true">${esc(info.paciente || '')}</span></div>
             <div class="f"><b>ID:</b><span class="v" contenteditable="true">${esc(info.id || '')}</span></div>
             <div class="f"><b>Fecha:</b><span class="v" contenteditable="true">${esc(info.fechaEstudio || new Date().toLocaleDateString('es-MX'))}</span></div>
             <div class="f"><b>Nacimiento:</b><span class="v" contenteditable="true">${esc(info.nacimiento || '')}${info.edad ? ` (${esc(info.edad)})` : ''}</span></div>
             <div class="f"><b>Sexo:</b><span class="v" contenteditable="true">${esc(info.sexo || '')}</span></div>
             <div class="f"><b>Médico:</b><span class="v" contenteditable="true">${esc(info.medicoSolicita || '')}</span></div>
+            <div class="acciones" id="acciones-datos">
+              <button type="button" id="mas-dato">+ Agregar dato</button>
+              <button type="button" id="menos-dato">&minus; Quitar</button>
+            </div>
           </div>
         </div>
 
@@ -407,6 +430,62 @@ export function imprimirCanvas(canvas: HTMLCanvasElement, info: InfoEstudio = {}
       </div>
     </body></html>`);
   doc.close();
+
+  // ---------- Agregar datos / líneas: el encabezado crece según lo que se agregue ----------
+  const actualizarAltura = () => {
+    const nDatos = doc.querySelectorAll('#datos-enc .f.extra').length;
+    const nLineas = doc.querySelectorAll('#info p').length;
+    // espacio que necesita cada bloque (en mm) menos los 38 mm base del encabezado
+    const necesitaDatos = 15 + 3.7 * (6 + nDatos);
+    const necesitaInfo = 14.5 + 4.3 * nLineas;
+    const extra = Math.max(0, necesitaDatos - 38, necesitaInfo - 38);
+    doc.documentElement.style.setProperty('--extra', String(Math.round(extra * 10) / 10));
+  };
+
+  const enfocar = (el: HTMLElement) => {
+    el.focus();
+    const sel = doc.getSelection();
+    if (sel) {
+      const r = doc.createRange();
+      r.selectNodeContents(el);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+  };
+
+  // Datos del paciente y del médico: fila nueva con etiqueta y valor editables
+  doc.getElementById('mas-dato')!.onclick = () => {
+    const acciones = doc.getElementById('acciones-datos');
+    const fila = doc.createElement('div');
+    fila.className = 'f extra';
+    fila.innerHTML =
+      '<b contenteditable="true">Dato:</b><span class="v" contenteditable="true"></span>';
+    acciones!.parentNode!.insertBefore(fila, acciones);
+    actualizarAltura();
+    enfocar(fila.querySelector('b') as HTMLElement);
+  };
+  doc.getElementById('menos-dato')!.onclick = () => {
+    const extras = doc.querySelectorAll('#datos-enc .f.extra');
+    if (extras.length) extras[extras.length - 1].remove();
+    actualizarAltura();
+  };
+
+  // Líneas del encabezado de la derecha (datos de la doctora)
+  doc.getElementById('mas-linea')!.onclick = () => {
+    const inf = doc.getElementById('info');
+    const p = doc.createElement('p');
+    p.setAttribute('contenteditable', 'true');
+    inf!.appendChild(p);
+    actualizarAltura();
+    p.focus();
+  };
+  doc.getElementById('menos-linea')!.onclick = () => {
+    const ps = doc.querySelectorAll('#info p');
+    if (ps.length) ps[ps.length - 1].remove();
+    actualizarAltura();
+  };
+
+  actualizarAltura();
 
   // espera la imagen del estudio y el logo antes de abrir el cuadro de impresión
   const esperar = (el: HTMLImageElement | null) =>
@@ -457,6 +536,7 @@ export function imprimirCanvas(canvas: HTMLCanvasElement, info: InfoEstudio = {}
         ENC_DEFECTO.lineas
       )}`;
     }
+    actualizarAltura();
   });
   mkBtn('Cerrar', cerrar);
   mkBtn(
